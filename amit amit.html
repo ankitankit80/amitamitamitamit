@@ -1,0 +1,545 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NIRMAAN SCAFFOLDINGS - Tax Invoice</title>
+<style>
+*{box-sizing:border-box}
+body{font-family:Arial,sans-serif;background:#eee;margin:0;padding:12px;color:#111}
+.invoice{max-width:1100px;margin:auto;background:rgb(255, 255, 255);padding:18px;border:2px solid #222}
+header{text-align:center;border-bottom:2px solid #222;padding-bottom:10px}
+header h1{margin:0;font-size:25px}
+header p{font-size:12px;margin:5px}
+h2{text-align:center;text-decoration:underline}
+input,select{font:inherit;padding:5px;min-width:0;max-width:100%}
+.cal{background:#f0f0f0;border:1px solid #999;cursor:pointer;font-size:12px;padding:2px 4px;line-height:1;border-radius:3px;flex:none}
+.cal:hover{background:#ddd}
+.datewrap{display:inline-flex;align-items:center;gap:2px;white-space:nowrap}
+.datewrap input[type=text]{width:80px;text-align:center}
+.meta,.customer-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}
+.customer{border:1px solid #222;padding:8px}
+.customer input{width:100%;border:1px solid #aaa}
+.addr-full{grid-column:1/-1}
+.addr-full input{width:100%}
+table{width:100%;border-collapse:collapse;font-size:12px;margin-top:10px}
+th,td{border:1px solid #222;padding:4px;text-align:center}
+th{background:#eee}
+td input{width:100%;border:0;background:transparent}
+button{background:#15558a;color:white;border:0;padding:9px 12px;margin:5px 2px;cursor:pointer;border-radius:4px}
+.remove{background:#b22}
+.totals{max-width:350px;margin:15px 0 15px auto}
+.totals div{display:flex;justify-content:space-between;padding:5px;border-bottom:1px solid #aaa}
+.grand{font-weight:bold;font-size:16px;border-top:2px solid #222}
+.words,.bank{border:1px solid #222;padding:9px;margin:10px 0}
+.bottom{display:grid;grid-template-columns:1fr 1fr;gap:12px;font-size:11px;margin-top:25px}
+.sign{text-align:right;padding-top:35px}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;z-index:10;padding:12px}
+.modalbox{background:#fff;padding:15px;width:100%;max-width:640px;max-height:85vh;overflow:auto}
+.modalbox h3{margin:0 0 8px}
+#billSearch{width:100%;margin-bottom:8px;border:1px solid #999}
+.billrow{display:flex;align-items:center;gap:6px;flex-wrap:wrap;border-bottom:1px solid #ccc;padding:5px 0;font-size:12px}
+.billrow .sp{flex:1}
+@media(max-width:600px){
+ body{padding:3px}.invoice{padding:5px}header h1{font-size:19px}
+ .meta,.customer-grid,.bottom{grid-template-columns:1fr}
+ table{font-size:9px}th,td{padding:2px}
+}
+@media print{
+ body{background:white;padding:0}.invoice{border:0}
+ .no-print{display:none!important}
+ .cal{display:none!important}
+ .datewrap input[type=date]{display:none!important}
+ @page{size:A4;margin:8mm}
+}
+</style>
+</head>
+<body>
+<div class="invoice">
+<header>
+<h1>NIRMAAN SCAFFOLDINGS</h1>
+<p>Shop No-3, Mukesh Saini Market, Vill-Sohna Dhani, Gurugram, Haryana - 122103</p>
+<p>Mob.: 8930020001 | Email: nirmaanscaffoldings@gmail.com</p>
+<p><b>GSTIN: 06ACGFM3198P1ZI</b></p>
+</header>
+
+<h2>TAX INVOICE</h2>
+<div class="meta">
+<label>Invoice No.: <input id="invoiceNo" value="011"></label>
+<label>Date: <span class="datewrap"><input id="date" placeholder="dd/mm/yy" maxlength="8"></span></label>
+</div>
+
+<div class="customer">
+<div class="customer-grid">
+<label>M/s.: <input id="party" placeholder="Customer Name"></label>
+<label>Party GSTIN: <input id="gstin" placeholder="GSTIN"></label>
+<label class="addr-full">Address: <input id="address" list="addrList" placeholder="Customer Address"></label>
+<label>State: <input id="state" placeholder="State"></label>
+</div>
+</div>
+
+<table>
+<thead>
+<tr>
+<th colspan="2">PERIOD</th><th rowspan="2">PARTICULARS<br>(ITEM)</th>
+<th rowspan="2">PC</th><th rowspan="2">DAYS</th><th rowspan="2">NO.</th>
+<th rowspan="2">RATE ₹</th><th rowspan="2">AMOUNT ₹</th>
+<th rowspan="2" class="no-print">REMOVE</th>
+</tr>
+<tr><th>FROM</th><th>TO</th></tr>
+</thead>
+<tbody id="items"></tbody>
+</table>
+
+<div class="no-print">
+<label>Tax:
+<select id="taxType" onchange="calculate()">
+<option value="intra">CGST + SGST</option>
+<option value="inter">IGST</option>
+<option value="none">No Tax</option>
+</select>
+</label>
+<label style="margin-left:12px">GST Rate:
+<select id="taxRate" onchange="calculate()">
+<option value="5">5%</option>
+<option value="9">9%</option>
+<option value="12">12%</option>
+<option value="18" selected>18%</option>
+<option value="28">28%</option>
+</select>
+</label>
+<label style="margin-left:12px"><input type="checkbox" id="roundOff" checked onchange="calculate()"> Round Off</label>
+<datalist id="addrList"></datalist>
+</div>
+
+<div class="no-print">
+<button onclick="addItem()">+ Add Item</button>
+<datalist id="itemList"></datalist>
+<button onclick="newBill()">New Bill</button>
+<button onclick="saveBill()">Save Bill</button>
+<button onclick="openBills()">Old Bills / Search</button>
+<button onclick="window.print()">Print / Save PDF</button>
+</div>
+
+<div id="billsModal" class="modal no-print" style="display:none">
+<div class="modalbox">
+<h3>Saved Bills</h3>
+<input id="billSearch" placeholder="Search by Invoice No. / Party name" oninput="renderBills()">
+<div id="billsList"></div>
+<br>
+<button onclick="closeBills()">Close</button>
+</div>
+</div>
+
+<div class="totals">
+<div><span>Subtotal</span><b id="subtotal">₹0.00</b></div>
+<div id="cgstRow" style="display:none"><span id="cgstLabel">CGST 9%</span><b id="cgst">₹0.00</b></div>
+<div id="sgstRow" style="display:none"><span id="sgstLabel">SGST 9%</span><b id="sgst">₹0.00</b></div>
+<div id="igstRow" style="display:none"><span id="igstLabel">IGST 18%</span><b id="igst">₹0.00</b></div>
+<div class="grand"><span>GRAND TOTAL</span><b id="total">₹0.00</b></div>
+</div>
+
+<div class="words"><b>Amount in Words:</b> <span id="words"></span></div>
+<div class="bank"><b>Bank Details:</b>
+<input id="bank" placeholder="Bank Name / Account Number / IFSC" style="width:75%;border:0">
+</div>
+
+<div class="bottom">
+<div><b>E. & O. E.</b><br>
+All disputes are subject to Gurugram jurisdiction only.<br>
+Interest @ 24% per annum will be charged if bill is not paid<br>
+within 15 days from the date of presentation.
+</div>
+<div class="sign"><b>For NIRMAAN SCAFFOLDINGS</b><br><br><br>Auth. Signatory</div>
+</div>
+</div>
+
+<script>
+const sample=[
+["Props 2x2",100,31,1.60],
+["Plate 3x2",100,31,1.50],
+["Props 3x2",70,31,1.75],
+["Channel 10",10,31,1.50],
+["Plate 3x1",15,31,1.50],
+["Plate 3x1.5",15,31,1.50],
+["Plate 3x0.9",10,31,1.15],
+["Base Jack 18 inch",200,22,0.80],
+["Standard 1 m 2 cube",100,22,0.80],
+["Standard 1.5 m 3 cube",100,22,1.20],
+["Container fee",1,1,2000]
+];
+
+function money(paise){
+ return "₹"+(paise/100).toLocaleString("en-IN",{
+  minimumFractionDigits:2,maximumFractionDigits:2
+ });
+}
+
+// ---- DD/MM/YY helpers ----
+function todayDMY(){
+ const d=new Date();
+ const p=n=>String(n).padStart(2,"0");
+ return p(d.getDate())+"/"+p(d.getMonth()+1)+"/"+String(d.getFullYear()).slice(2);
+}
+function toDMY(v){
+ if(v&&/^\d{4}-\d{2}-\d{2}$/.test(v)){
+  const [y,m,d]=v.split("-");
+  return d+"/"+m+"/"+y.slice(2);
+ }
+ return v||"";
+}
+function attachPicker(txt){
+ const pick=document.createElement("input");
+ pick.type="date";
+ pick.style.cssText="position:absolute;opacity:0;width:1px;height:1px;pointer-events:none";
+ txt.parentNode.insertBefore(pick,txt.nextSibling);
+ const btn=document.createElement("button");
+ btn.type="button";btn.textContent="📅";btn.className="cal";btn.tabIndex=-1;
+ pick.after(btn);
+ btn.onclick=()=>{try{pick.showPicker()}catch(e){pick.focus()}};
+ pick.addEventListener("change",()=>{
+  if(pick.value){txt.value=toDMY(pick.value);txt.dispatchEvent(new Event("input",{bubbles:true}))}
+ });
+ txt.addEventListener("input",()=>{
+  const p=txt.value.replace(/\D/g,"");
+  if(p.length===6)pick.value="20"+p.slice(4,6)+"-"+p.slice(2,4)+"-"+p.slice(0,2);
+ });
+}
+
+function attachDateMask(inp){
+ inp.addEventListener("input",()=>{
+  let v=inp.value.replace(/\D/g,"").slice(0,6);
+  let out="";
+  if(v.length>0)out+=v.slice(0,2);
+  if(v.length>3)out+="/"+v.slice(2,4);
+  else if(v.length===3)out+="/"+v[2];
+  if(v.length>4)out+="/"+v.slice(4);
+  inp.value=out;
+ });
+}
+
+// ---- saved item names (autocomplete) ----
+function getSavedItems(){
+ try{return JSON.parse(localStorage.getItem("nirmaanItems")||"[]")}catch(e){return[]}
+}
+function saveItemName(name){
+ if(!name)return;
+ const list=getSavedItems();
+ if(!list.some(x=>x.toLowerCase()===name.toLowerCase())){
+  list.push(name);
+  try{localStorage.setItem("nirmaanItems",JSON.stringify(list))}catch(e){}
+ }
+ refreshItemList();
+}
+function refreshItemList(){
+ const dl=document.getElementById("itemList");
+ if(!dl)return;
+ dl.innerHTML=getSavedItems().map(x=>`<option value="${x.replace(/"/g,"&quot;")}">`).join("");
+}
+
+// ---- saved addresses (autocomplete) ----
+function getSavedAddrs(){
+ try{return JSON.parse(localStorage.getItem("nirmaanAddrs")||"[]")}catch(e){return[]}
+}
+function saveAddress(addr){
+ addr=(addr||"").trim();
+ if(!addr)return;
+ const list=getSavedAddrs();
+ if(!list.some(x=>x.toLowerCase()===addr.toLowerCase())){
+  list.push(addr);
+  try{localStorage.setItem("nirmaanAddrs",JSON.stringify(list))}catch(e){}
+ }
+ const dl=document.getElementById("addrList");
+ if(dl)dl.innerHTML=list.map(x=>`<option value="${x.replace(/"/g,"&quot;")}">`).join("");
+}
+function initAddressField(){
+ const el=document.getElementById("address");
+ const dl=document.getElementById("addrList");
+ if(dl)dl.innerHTML=getSavedAddrs().map(x=>`<option value="${x.replace(/"/g,"&quot;")}">`).join("");
+ el.addEventListener("change",e=>saveAddress(e.target.value));
+}
+
+function parseDMY(v){
+ const m=/^(\d{2})\/(\d{2})\/(\d{2})$/.exec((v||"").trim());
+ if(!m)return null;
+ const d=+m[1],mo=+m[2],y=2000+ +m[3];
+ if(mo<1||mo>12||d<1||d>31)return null;
+ return new Date(y,mo-1,d);
+}
+
+function computeDays(tr){
+ const f=parseDMY(tr.querySelector(".from").value);
+ const t=parseDMY(tr.querySelector(".to").value);
+ if(f&&t&&t>=f){
+  tr.querySelector(".days").value=Math.round((t-f)/86400000)+1;
+ }
+}
+
+function addItem(d=["",1,1,0,"",""]){
+ const tr=document.createElement("tr");
+ tr.innerHTML=`
+ <td><span class="datewrap"><input type="text" class="from" placeholder="dd/mm/yy" maxlength="8" inputmode="numeric"></span></td>
+ <td><span class="datewrap"><input type="text" class="to" placeholder="dd/mm/yy" maxlength="8" inputmode="numeric"></span></td>
+ <td><input class="desc" list="itemList" placeholder="Item name"></td>
+ <td><input type="number" class="pc" min="0" style="width:70px"></td>
+ <td><input type="number" class="days" min="0" style="width:70px"></td>
+ <td><input type="number" class="no" readonly style="width:80px;background:transparent"></td>
+ <td><input type="number" class="rate" min="0" step="0.01" style="width:80px"></td>
+ <td class="amount">₹0.00</td>
+ <td class="no-print"><button type="button" class="remove">X</button></td>`;
+ tr.querySelector(".desc").value=d[0]||"";
+ tr.querySelector(".pc").value=d[1]??1;
+ tr.querySelector(".days").value=d[2]??1;
+ tr.querySelector(".rate").value=d[3]??0;
+ tr.querySelector(".from").value=toDMY(d[4]||"");
+ tr.querySelector(".to").value=toDMY(d[5]||"");
+ attachDateMask(tr.querySelector(".from"));
+ attachDateMask(tr.querySelector(".to"));
+ attachPicker(tr.querySelector(".from"));
+ attachPicker(tr.querySelector(".to"));
+ tr.querySelector(".desc").addEventListener("change",e=>saveItemName(e.target.value.trim()));
+ tr.querySelector(".remove").onclick=()=>{tr.remove();calculate()};
+ tr.querySelectorAll("input").forEach(x=>x.addEventListener("input",()=>{
+  computeDays(tr);
+  calculate();
+ }));
+ document.getElementById("items").appendChild(tr);
+ computeDays(tr);
+ calculate();
+}
+
+function calculate(){
+ let subtotal=0;
+
+ document.querySelectorAll("#items tr").forEach(tr=>{
+  const pc=Math.max(0,Number(tr.querySelector(".pc").value)||0);
+  const days=Math.max(0,Number(tr.querySelector(".days").value)||0);
+  const no=pc*days;
+  tr.querySelector(".no").value=no;
+  const rate=Math.round((Number(tr.querySelector(".rate").value)||0)*100);
+  const amount=Math.round(no*rate);
+  subtotal+=amount;
+  tr.querySelector(".amount").textContent=money(amount);
+ });
+
+ const type=document.getElementById("taxType").value;
+ const rate=Math.max(0,Number(document.getElementById("taxRate").value)||0);
+ const taxTotal=Math.round(subtotal*rate/100);
+ let cgst=0,sgst=0,igst=0;
+
+ if(type==="intra"){
+  cgst=Math.floor(taxTotal/2);
+  sgst=taxTotal-cgst;
+ }
+ if(type==="inter")igst=taxTotal;
+
+ document.getElementById("subtotal").textContent=money(subtotal);
+ document.getElementById("cgst").textContent=money(cgst);
+ document.getElementById("sgst").textContent=money(sgst);
+ document.getElementById("igst").textContent=money(igst);
+ document.getElementById("cgstLabel").textContent="CGST "+(rate/2)+"%";
+ document.getElementById("sgstLabel").textContent="SGST "+(rate/2)+"%";
+ document.getElementById("igstLabel").textContent="IGST "+rate+"%";
+ document.getElementById("cgstRow").style.display=type==="intra"?"flex":"none";
+ document.getElementById("sgstRow").style.display=type==="intra"?"flex":"none";
+ document.getElementById("igstRow").style.display=type==="inter"?"flex":"none";
+
+ let total=subtotal+cgst+sgst+igst;
+ const doRound=document.getElementById("roundOff").checked;
+ if(doRound)total=Math.round(total/100)*100;
+ document.getElementById("total").textContent=money(total);
+
+ // Correct English words for exact rupees and paise.
+ const rupees=Math.floor(total/100);
+ const paise=total%100;
+ let text=numberWords(rupees)+" Rupees";
+ if(paise>0) text+=" and "+numberWords(paise)+" Paise";
+ text+=" Only";
+ document.getElementById("words").textContent=text;
+}
+
+function numberWords(n){
+ n=Math.floor(Number(n)||0);
+ if(n===0)return "Zero";
+
+ const ones=["","One","Two","Three","Four","Five","Six","Seven","Eight","Nine",
+ "Ten","Eleven","Twelve","Thirteen","Fourteen","Fifteen","Sixteen","Seventeen","Eighteen","Nineteen"];
+ const tens=["","","Twenty","Thirty","Forty","Fifty","Sixty","Seventy","Eighty","Ninety"];
+
+ function underThousand(x){
+  let parts=[];
+  if(x>=100){parts.push(ones[Math.floor(x/100)]+" Hundred");x%=100}
+  if(x>=20){parts.push(tens[Math.floor(x/10)]);x%=10}
+  if(x>0)parts.push(ones[x]);
+  return parts.join(" ");
+ }
+
+ const units=[[10000000,"Crore"],[100000,"Lakh"],[1000,"Thousand"],[1,""]];
+ let result=[];
+ for(const [value,name] of units){
+  if(n>=value){
+   const part=Math.floor(n/value);
+   result.push(underThousand(part)+(name?" "+name:""));
+   n%=value;
+  }
+ }
+ return result.join(" ").trim();
+}
+
+function getBills(){
+ try{return JSON.parse(localStorage.getItem("nirmaanBills")||"{}")}catch(e){return{}}
+}
+function setBills(b){
+ try{localStorage.setItem("nirmaanBills",JSON.stringify(b))}catch(e){}
+}
+
+function saveBill(){
+ const data={};
+ ["invoiceNo","date","party","gstin","address","state","taxType","taxRate","bank"]
+ .forEach(id=>data[id]=document.getElementById(id).value);
+
+ // invoice no. manually bhi change kar sakte hain; usi no. par save hoga
+ const inv=(data.invoiceNo||"").trim();
+ if(!inv){
+  alert("Pehle Invoice No. daalein.");
+  return;
+ }
+ data.invoiceNo=inv;
+
+ data.items=[...document.querySelectorAll("#items tr")].map(tr=>({
+  desc:tr.querySelector(".desc").value,
+  pc:tr.querySelector(".pc").value,
+  days:tr.querySelector(".days").value,
+  rate:tr.querySelector(".rate").value,
+  from:tr.querySelector(".from").value,
+  to:tr.querySelector(".to").value
+ }));
+
+ // remember item names for autocomplete
+ data.items.forEach(x=>saveItemName((x.desc||"").trim()));
+ saveAddress(data.address);
+
+ // bill ko uske invoice no. par history me save karo
+ const bills=getBills();
+ bills[inv]=data;
+ setBills(bills);
+
+ // last saved bill + next invoice no. yaad rakho
+ try{localStorage.setItem("nirmaanBill",JSON.stringify(data))}catch(e){}
+ localStorage.setItem("nirmaanLast",inv);
+
+ const cur=Number(inv)||0;
+ const next=cur+1;
+ localStorage.setItem("nirmaanNext",String(next));
+
+ // Save ke baad invoice no. apne aap +1 ho jaye (agle bill ke liye)
+ document.getElementById("invoiceNo").value=String(next).padStart(3,"0");
+
+ alert("Bill "+inv+" saved successfully!\nNext Invoice No.: "+String(next).padStart(3,"0"));
+}
+
+function openBills(){
+ renderBills();
+ document.getElementById("billsModal").style.display="flex";
+}
+function closeBills(){
+ document.getElementById("billsModal").style.display="none";
+}
+function renderBills(){
+ const q=(document.getElementById("billSearch").value||"").toLowerCase().trim();
+ const rows=Object.entries(getBills())
+  .filter(([inv,d])=>!q||inv.toLowerCase().includes(q)||(d.party||"").toLowerCase().includes(q))
+  .sort((a,b)=>Number(b[0])-Number(a[0]));
+ const box=document.getElementById("billsList");
+ box.innerHTML=rows.length?rows.map(([inv,d])=>{
+  const party=(d.party||"").replace(/</g,"&lt;");
+  const safeInv=inv.replace(/'/g,"");
+  return `<div class="billrow"><b>${inv}</b><span>${d.date||""}</span><span class="sp">${party}</span>`
+   +`<button type="button" onclick="loadSavedBill('${safeInv}')">Open</button>`
+   +`<button type="button" class="remove" onclick="deleteBill('${safeInv}')">Delete</button></div>`;
+ }).join(""):"No saved bills found.";
+}
+function loadSavedBill(inv){
+ const d=getBills()[inv];
+ if(!d)return;
+ ["invoiceNo","date","party","gstin","address","state","taxType","taxRate","bank"].forEach(id=>{
+  if(d[id]!==undefined)document.getElementById(id).value=d[id];
+ });
+ document.getElementById("items").innerHTML="";
+ (d.items||[]).forEach(x=>{
+  let desc=(x.desc||"").replace(/\s*-\s*\d+\s*pc\s*$/i,"").trim();
+  let pc=x.pc;
+  if(pc===undefined){
+   const m=(x.desc||"").match(/(\d+)\s*pc\s*$/i);
+   if(m&&x.qty&&x.days)pc=Math.round(x.qty/x.days);
+   else pc=x.qty??m?.[1]??1;
+  }
+  addItem([desc,pc,x.days??1,x.rate??"0",x.from,x.to]);
+ });
+ if(!d.items||!d.items.length)addItem();
+ calculate();
+ closeBills();
+}
+function deleteBill(inv){
+ if(!confirm("Bill "+inv+" delete karein?"))return;
+ const bills=getBills();
+ delete bills[inv];
+ setBills(bills);
+ renderBills();
+}
+
+function newBill(){
+ const old=Number(document.getElementById("invoiceNo").value)||0;
+ const next=Math.max(old+1,Number(localStorage.getItem("nirmaanNext"))||0);
+ document.getElementById("invoiceNo").value=String(next).padStart(3,"0");
+ localStorage.setItem("nirmaanNext",String(next+1));
+ document.getElementById("date").value=todayDMY();
+ ["party","gstin","address","state","bank"].forEach(id=>document.getElementById(id).value="");
+ document.getElementById("taxType").value="intra";
+ document.getElementById("taxRate").value="18";
+ document.getElementById("items").innerHTML="";
+ addItem();
+}
+
+function loadBill(){
+ document.getElementById("date").value=todayDMY();
+ // first time: seed item names from sample so suggestions work immediately
+ if(!localStorage.getItem("nirmaanItems")){
+  try{localStorage.setItem("nirmaanItems",JSON.stringify([...new Set(sample.map(x=>x[0]))]))}catch(e){}
+ }
+ refreshItemList();
+ const saved=localStorage.getItem("nirmaanBill");
+
+ if(saved){
+  try{
+   const d=JSON.parse(saved);
+   ["invoiceNo","date","party","gstin","address","state","taxType","taxRate","bank"].forEach(id=>{
+    if(d[id]!==undefined)document.getElementById(id).value=d[id];
+   });
+   (d.items||[]).forEach(x=>{
+    let desc=(x.desc||"").replace(/\s*-\s*\d+\s*pc\s*$/i,"").trim();
+    let pc=x.pc;
+    if(pc===undefined){
+     const m=(x.desc||"").match(/(\d+)\s*pc\s*$/i);
+     if(m&&x.qty&&x.days)pc=Math.round(x.qty/x.days);
+     else pc=x.qty??m?.[1]??1;
+    }
+    addItem([desc,pc,x.days??1,x.rate??"0",x.from,x.to]);
+   });
+   if(!d.items||!d.items.length)addItem();
+   return;
+  }catch(e){}
+ }
+
+ document.getElementById("invoiceNo").value="011";
+ sample.forEach(x=>addItem(x));
+}
+
+loadBill();
+calculate();
+initAddressField();
+attachDateMask(document.getElementById("date"));
+attachPicker(document.getElementById("date"));
+</script>
+</body>
+</html>
